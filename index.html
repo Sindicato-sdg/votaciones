@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5e3b">
+<title>Votaciones del Sindicato</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Votaciones">
+<meta name="description" content="Votaciones internas del sindicato.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Una columna para celular. Verde institucional, como el registro del comité. */
+:root {
+  --bg: #f2f5f3; --card: #ffffff; --fg: #15241b; --muted: #56675d; --line: #d6e0d9;
+  --accent: #1f5e3b; --on-accent: #ffffff; --accent-soft: #e2eee6;
+  --ok: #1d7444; --warn: #8a5300; --warn-soft: #fbf0dc; --err: #b3261e; --err-soft: #fbe4e2;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1611; --card: #17221b; --fg: #e4eee8; --muted: #9db0a4; --line: #2a3b31;
+    --accent: #63c08a; --on-accent: #0b2215; --accent-soft: #1d3126;
+    --ok: #63c08a; --warn: #e6a74a; --warn-soft: #33270f; --err: #ff8a80; --err-soft: #3a1714;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--font); -webkit-text-size-adjust: 100%; }
+.wrap { max-width: 560px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-left, 0px)) 40px max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font-size: 1.35rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 8px 0 0; }
+h3 { font-size: 1.05rem; line-height: 1.35; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.muted { color: var(--muted); font-size: .9rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.list { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chip { font-size: .75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.done { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+button, .btn { font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 10px 14px; min-height: 44px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.link { border: 0; background: none; padding: 6px 0; min-height: 0; color: var(--accent); text-decoration: underline; font-weight: 500; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, label.opt:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+input[type=text], input[type=password], textarea { font: inherit; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.code { font-size: 1.4rem; letter-spacing: .25em; text-transform: uppercase; text-align: center; font-variant-numeric: tabular-nums; }
+label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: .9rem; }
+.opts { display: flex; flex-direction: column; gap: 8px; }
+label.opt { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+label.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+label.opt input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+.confirm { background: var(--warn-soft); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.voted { color: var(--ok); font-weight: 600; }
+.bar { height: 8px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.res { display: flex; flex-direction: column; gap: 10px; }
+.res .top { display: flex; justify-content: space-between; gap: 8px; font-size: .95rem; }
+.res .top b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.res .win .top span { font-weight: 700; }
+.names { font-size: .85rem; color: var(--muted); }
+.part { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.msg { border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
+.msg.err { background: var(--err-soft); color: var(--err); }
+.msg.ok { background: var(--accent-soft); color: var(--accent); }
+.demo { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 8px 12px; font-size: .85rem; }
+.empty { text-align: center; padding: 24px 16px; color: var(--muted); }
+footer { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg label { flex: 1; text-align: center; padding: 10px; cursor: pointer; font-weight: 600; font-size: .9rem; }
+.seg input { position: absolute; opacity: 0; }
+.seg label:has(input:checked) { background: var(--accent); color: var(--on-accent); }
+.seg label:focus-within { outline: 3px solid var(--accent); outline-offset: -3px; }
+.hint { font-size: .82rem; color: var(--muted); font-weight: 400; }
+.install { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--accent-soft); border-color: transparent; }
+.install p { flex: 1 1 220px; }
+.sealed { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; font-size: .9rem; }
+details.people { border-top: 1px solid var(--line); padding-top: 10px; }
+details.people summary { cursor: pointer; font-weight: 600; font-size: .92rem; min-height: 32px; display: flex; align-items: center; }
+details.people ul { margin: 6px 0 0; padding-left: 18px; columns: 2; column-gap: 16px; font-size: .9rem; }
+details.people li { break-inside: avoid; }
+details.people .hint { margin-top: 4px; }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width .4s ease; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY_RUT = 'sind_vot_rut', KEY_CODIGO = 'sind_vot_codigo', KEY_ADMIN = 'sind_vot_admin';
+  var state = { rut: leer(KEY_RUT), codigo: leer(KEY_CODIGO), pideCodigo: null, nombre: '', vista: 'login', lista: null, error: '', aviso: '', elegido: {}, confirmando: null, cargando: false, admin: leer(KEY_ADMIN), adminLista: null, cerrando: null };
+  var app = document.getElementById('app');
+  /* En la app instalable, API_URL es el link /exec de Apps Script (lo pone construir_pwa.py). */
+  var API_URL = "https://script.google.com/macros/s/AKfycbxk-wsLGaOtLIvItT-MQuh5kMZkYc4hb-Cc2uJzCUZWw-JZPpq1RoeyDZ0_0kFNvEDhiA/exec";
+  var EN_GOOGLE = typeof google !== 'undefined' && !!google.script;
+  var DEMO = !EN_GOOGLE && !API_URL;
+  var instalador = null;
+  var instalada = false;
+  try { instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); instalador = e; render(); });
+  window.addEventListener('appinstalled', function () { instalador = null; instalada = true; render(); });
+
+  function leer(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function guardar(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
+
+  /* ---------- Llamadas al servidor ---------- */
+  function api(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (DEMO) return demo(fn, args);
+    if (!EN_GOOGLE) {
+      return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow' })
+        .then(function (r) { return r.json(); })
+        .catch(function () {
+          throw new Error(navigator.onLine === false ? 'No hay conexión a internet. Conéctate y vuelve a intentarlo.' : 'No se pudo conectar con el servidor. Inténtalo de nuevo en un momento.');
+        })
+        .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'Algo falló. Inténtalo de nuevo.'); return j.data; });
+    }
+    return new Promise(function (ok, mal) {
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
+        mal(new Error(String((e && e.message) || 'No se pudo conectar. Revisa tu internet e inténtalo de nuevo.').replace(/^(Exception|Error):\s*/, '')));
+      });
+      r[fn].apply(r, args);
+    });
+  }
+
+  /* ---------- Elementos (todo el texto va por textContent) ---------- */
+  function el(tag, props) {
+    var n = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      if (props[k] == null) return;
+      if (k === 'text') n.textContent = props[k];
+      else if (k === 'on') Object.keys(props.on).forEach(function (ev) { n.addEventListener(ev, props.on[ev]); });
+      else if (k === 'cls') n.className = props[k];
+      else n.setAttribute(k, props[k]);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      [].concat(c).forEach(function (x) { if (x != null && x !== false) n.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
+    }
+    return n;
+  }
+  function mensaje() {
+    return [state.error ? el('div', { cls: 'msg err', role: 'alert', text: state.error }) : null,
+            state.aviso ? el('div', { cls: 'msg ok', text: state.aviso }) : null];
+  }
+  function fecha(ms) { return ms ? new Date(ms).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; }
+
+  /* ---------- Vistas ---------- */
+  function render() {
+    app.replaceChildren();
+    if (DEMO) app.appendChild(el('div', { cls: 'demo', text: 'Demostración con datos de ejemplo. Los votos no se guardan.' }));
+    if (state.vista === 'login') vistaLogin();
+    else if (state.vista === 'home') vistaHome();
+    else if (state.vista === 'admin') vistaAdmin();
+  }
+
+  function cred() { return { rut: state.rut, codigo: state.codigo }; }
+
+  /* Formatea mientras se escribe: 12345678k → 12.345.678-K */
+  function formatoRut(v) {
+    var s = String(v).toUpperCase().replace(/[^0-9K]/g, '');
+    if (s.length < 2) return s;
+    var cuerpo = s.slice(0, -1).replace(/K/g, ''), dv = s.slice(-1);
+    return cuerpo.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + dv;
+  }
+  function rutValido(v) {
+    var s = String(v).toUpperCase().replace(/[^0-9K]/g, '');
+    if (s.length < 7) return false;
+    var cuerpo = s.slice(0, -1), dv = s.slice(-1), suma = 0, m = 2;
+    if (!/^\d+$/.test(cuerpo)) return false;
+    for (var i = cuerpo.length - 1; i >= 0; i--) { suma += Number(cuerpo[i]) * m; m = m === 7 ? 2 : m + 1; }
+    var r = 11 - (suma % 11);
+    return dv === (r === 11 ? '0' : r === 10 ? 'K' : String(r));
+  }
+
+  function vistaLogin() {
+    if (state.pideCodigo === null) {
+      api('opcionesIngreso').then(function (o) { state.pideCodigo = !!o.pideCodigo; render(); })
+        .catch(function () { state.pideCodigo = false; render(); });
+      state.pideCodigo = false;
+    }
+    var rutIn = el('input', { type: 'text', id: 'rut', cls: 'code', inputmode: 'text', autocomplete: 'off', spellcheck: 'false', maxlength: '12', 'aria-label': 'Tu RUT', placeholder: '12.345.678-9',
+      on: { input: function () { rutIn.value = formatoRut(rutIn.value); state.rut = rutIn.value; } } });
+    rutIn.value = formatoRut(state.rut);
+    var codIn = state.pideCodigo ? el('input', { type: 'text', id: 'codigo', cls: 'code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '10', 'aria-label': 'Tu código personal', placeholder: 'Código' }) : null;
+    if (codIn) codIn.value = state.codigo;
+    var form = el('form', { cls: 'card', on: { submit: function (e) {
+      e.preventDefault();
+      var r = formatoRut(rutIn.value), c = codIn ? codIn.value.trim().toUpperCase() : '';
+      if (!rutValido(r)) { state.error = 'Ese RUT no es válido. Escríbelo con su dígito verificador, por ejemplo 12.345.678-9.'; state.rut = r; render(); return; }
+      if (codIn && !c) { state.error = 'Escribe también tu código personal.'; state.rut = r; render(); return; }
+      state.cargando = true; state.error = ''; state.rut = r; state.codigo = c; render();
+      api('entrar', cred()).then(function (res) {
+        state.nombre = res.nombre; guardar(KEY_RUT, r); guardar(KEY_CODIGO, c); state.vista = 'home';
+        return cargar();
+      }).catch(fallo);
+    } } },
+      el('h3', { text: 'Entra con tu RUT' }),
+      el('p', { cls: 'muted', text: codIn ? 'Escribe tu RUT y el código personal que te envió el Comité por WhatsApp.' : 'Escribe tu RUT con dígito verificador. Cada RUT vota una sola vez en cada votación.' }),
+      el('label', { cls: 'field', 'for': 'rut' }, 'RUT', rutIn),
+      codIn ? el('label', { cls: 'field', 'for': 'codigo' }, 'Código personal', codIn) : null,
+      mensaje(),
+      el('button', { type: 'submit', cls: 'primary', disabled: state.cargando ? 'disabled' : null, text: state.cargando ? 'Revisando…' : 'Entrar' })
+    );
+    app.appendChild(el('header', null, el('h1', { text: 'Votaciones del Sindicato' })));
+    app.appendChild(form);
+    var inst = bloqueInstalar();
+    if (inst) app.appendChild(inst);
+    app.appendChild(el('footer', null, el('button', { cls: 'link', type: 'button', text: 'Administrar', on: { click: function () { state.vista = 'admin'; state.error = ''; state.aviso = ''; render(); if (state.admin) cargarAdmin(); } } })));
+  }
+
+  /* Botón "Instalar app" (Android/Chrome) o instrucciones para iPhone. Nada si ya está instalada. */
+  function bloqueInstalar() {
+    if (instalada) return null;
+    if (instalador) {
+      return el('div', { cls: 'card install' },
+        el('p', null, el('b', { text: 'Instala la app en tu celular' }), el('br'), el('span', { cls: 'muted', text: 'Queda con su ícono junto a tus otras apps y se abre a pantalla completa.' })),
+        el('button', { type: 'button', cls: 'primary', text: 'Instalar app', on: { click: function () {
+          var ev = instalador; instalador = null;
+          ev.prompt();
+          ev.userChoice.then(function (r) { if (r.outcome !== 'accepted') instalador = ev; render(); });
+        } } }));
+    }
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (ios) return el('p', { cls: 'muted', text: 'Para instalarla en iPhone: abre este link en Safari, toca Compartir (el cuadrado con la flecha) y elige «Agregar a inicio».' });
+    if (EN_GOOGLE) return el('p', { cls: 'muted', text: 'Para tenerla como app: en Chrome toca ⋮ y elige «Agregar a la pantalla principal».' });
+    if (API_URL) return el('p', { cls: 'muted', text: 'Para instalarla: en Chrome toca ⋮ y elige «Instalar app» o «Agregar a la pantalla principal».' });
+    return null;
+  }
+
+  function vistaHome() {
+    app.appendChild(el('header', null,
+      el('div', null, el('h1', { text: 'Votaciones' }), el('p', { cls: 'muted', text: state.nombre ? 'Hola, ' + state.nombre : '' })),
+      el('button', { type: 'button', text: state.cargando ? 'Cargando…' : 'Actualizar', disabled: state.cargando ? 'disabled' : null, on: { click: function () { state.aviso = ''; cargar(); } } })
+    ));
+    mensaje().forEach(function (m) { if (m) app.appendChild(m); });
+    if (!state.lista) { app.appendChild(el('div', { cls: 'card empty', text: 'Cargando votaciones…' })); return; }
+    var abiertas = state.lista.filter(function (v) { return v.abierta; });
+    var cerradas = state.lista.filter(function (v) { return !v.abierta; });
+    app.appendChild(el('h2', { text: 'Abiertas' }));
+    app.appendChild(abiertas.length ? el('div', { cls: 'list' }, abiertas.map(tarjetaVotar))
+      : el('div', { cls: 'card empty', text: 'No hay votaciones abiertas. Cuando el Comité abra una, aparecerá aquí.' }));
+    if (cerradas.length) {
+      app.appendChild(el('h2', { text: 'Resultados' }));
+      app.appendChild(el('div', { cls: 'list' }, cerradas.map(tarjetaResultado)));
+    }
+    if (instalador) app.appendChild(bloqueInstalar());
+    app.appendChild(el('footer', null,
+      el('button', { cls: 'link', type: 'button', text: 'Salir', on: { click: function () { guardar(KEY_RUT, ''); guardar(KEY_CODIGO, ''); state.rut = ''; state.codigo = ''; state.nombre = ''; state.lista = null; state.vista = 'login'; state.error = ''; state.aviso = ''; render(); } } }),
+      el('button', { cls: 'link', type: 'button', text: 'Administrar', on: { click: function () { state.vista = 'admin'; state.error = ''; state.aviso = ''; render(); if (state.admin) cargarAdmin(); } } })
+    ));
+  }
+
+  function chips(v) {
+    return el('div', { cls: 'row' },
+      el('span', { cls: 'chip' + (v.tipo === 'publica' ? ' warn' : ''), text: v.tipo === 'publica' ? 'Voto público' : 'Voto secreto' }),
+      v.abierta ? null : el('span', { cls: 'chip done', text: 'Cerrada ' + fecha(v.cerrada) })
+    );
+  }
+
+  function participacion(v) {
+    var pct = v.total ? Math.round(100 * v.votaron / v.total) : 0;
+    return el('div', { cls: 'part' },
+      el('span', { text: 'Votaron ' + v.votaron + ' de ' + v.total + ' socios (' + pct + '%)' }),
+      el('div', { cls: 'bar', role: 'img', 'aria-label': 'Votaron ' + v.votaron + ' de ' + v.total }, el('i', { style: 'width:' + pct + '%' }))
+    );
+  }
+
+  function tarjetaVotar(v) {
+    var card = el('section', { cls: 'card', 'aria-label': v.pregunta }, chips(v), el('h3', { text: v.pregunta }));
+    if (v.yaVoto) {
+      card.appendChild(el('p', { cls: 'voted', text: '✓ Ya votaste.' }));
+      card.appendChild(el('p', { cls: 'muted', text: v.tipo === 'publica' ? 'Es un voto público: al cerrar, todos verán qué votó cada socio.' : 'Tu voto es secreto. Los resultados se verán cuando se cierre la votación.' }));
+      card.appendChild(participacion(v));
+      return card;
+    }
+    var nombre = 'op-' + v.id;
+    card.appendChild(el('p', { cls: 'muted', text: v.tipo === 'publica' ? 'Voto público: al cerrar se verá qué votó cada socio. Solo puedes votar una vez.' : 'Voto secreto: nadie verá qué votaste. Solo puedes votar una vez.' }));
+    card.appendChild(el('div', { cls: 'opts', role: 'radiogroup', 'aria-label': 'Opciones' }, v.opciones.map(function (o, i) {
+      var r = el('input', { type: 'radio', name: nombre, id: nombre + '-' + i, value: o, on: { change: function () { state.elegido[v.id] = o; state.confirmando = null; render(); } } });
+      if (state.elegido[v.id] === o) r.checked = true;
+      return el('label', { cls: 'opt', 'for': nombre + '-' + i }, r, el('span', { text: o }));
+    })));
+    var elegido = state.elegido[v.id];
+    if (state.confirmando === v.id && elegido) {
+      card.appendChild(el('div', { cls: 'confirm' },
+        el('p', null, '¿Confirmas tu voto por ', el('b', { text: '«' + elegido + '»' }), '? No se puede cambiar después.'),
+        el('div', { cls: 'row' },
+          el('button', { type: 'button', cls: 'primary', text: state.cargando ? 'Enviando…' : 'Confirmar voto', disabled: state.cargando ? 'disabled' : null, on: { click: function () {
+            state.cargando = true; state.error = ''; render();
+            api('votar', cred(), v.id, elegido).then(function (lista) {
+              state.lista = lista; state.cargando = false; state.confirmando = null; delete state.elegido[v.id];
+              state.aviso = 'Tu voto quedó registrado.'; render();
+            }).catch(fallo);
+          } } }),
+          el('button', { type: 'button', text: 'Volver', on: { click: function () { state.confirmando = null; render(); } } })
+        )
+      ));
+    } else {
+      card.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Votar', disabled: elegido ? null : 'disabled', on: { click: function () { state.confirmando = v.id; state.aviso = ''; render(); } } }));
+    }
+    card.appendChild(participacion(v));
+    return card;
+  }
+
+  function resultados(v) {
+    var c = (v.resultados && v.resultados.conteo) || {};
+    var total = v.opciones.reduce(function (s, o) { return s + (c[o] || 0); }, 0);
+    var max = Math.max.apply(null, v.opciones.map(function (o) { return c[o] || 0; }));
+    return el('div', { cls: 'res' }, v.opciones.map(function (o) {
+      var n = c[o] || 0, pct = total ? Math.round(100 * n / total) : 0;
+      var nombres = v.resultados && v.resultados.nombres && v.resultados.nombres[o];
+      return el('div', { cls: n === max && n > 0 ? 'win' : '' },
+        el('div', { cls: 'top' }, el('span', { text: o }), el('b', { text: n + (n === 1 ? ' voto' : ' votos') + ' · ' + pct + '%' })),
+        el('div', { cls: 'bar', role: 'img', 'aria-label': o + ': ' + n + ' votos' }, el('i', { style: 'width:' + pct + '%' })),
+        nombres && nombres.length ? el('p', { cls: 'names', text: nombres.join(', ') }) : null
+      );
+    }));
+  }
+
+  function tarjetaResultado(v) {
+    return el('section', { cls: 'card', 'aria-label': v.pregunta }, chips(v), el('h3', { text: v.pregunta }), resultados(v), participacion(v),
+      v.yaVoto ? null : el('p', { cls: 'muted', text: 'No votaste en esta votación.' }));
+  }
+
+  function vistaAdmin() {
+    app.appendChild(el('header', null,
+      el('h1', { text: 'Administrar' }),
+      el('button', { type: 'button', text: 'Volver', on: { click: function () { state.error = ''; state.aviso = ''; state.vista = state.rut && state.nombre ? 'home' : 'login'; render(); if (state.vista === 'home') cargar(); } } })
+    ));
+    mensaje().forEach(function (m) { if (m) app.appendChild(m); });
+    if (!state.admin || !state.adminLista) {
+      var clave = el('input', { type: 'password', id: 'clave', autocomplete: 'off', 'aria-label': 'Clave de administración' });
+      clave.value = state.admin;
+      app.appendChild(el('form', { cls: 'card', on: { submit: function (e) {
+        e.preventDefault(); state.admin = clave.value.trim(); state.error = ''; cargarAdmin();
+      } } },
+        el('h3', { text: 'Clave de administración' }),
+        el('p', { cls: 'muted', text: 'Está en la hoja Config de la planilla de votaciones. Solo la usa el Comité.' }),
+        clave,
+        el('button', { type: 'submit', cls: 'primary', text: state.cargando ? 'Revisando…' : 'Entrar' })
+      ));
+      return;
+    }
+    app.appendChild(formCrear());
+    app.appendChild(el('h2', { text: 'Votaciones' }));
+    if (!state.adminLista.length) app.appendChild(el('div', { cls: 'card empty', text: 'Aún no hay votaciones. Crea la primera arriba.' }));
+    state.adminLista.forEach(function (v) {
+      var card = el('section', { cls: 'card', 'aria-label': v.pregunta }, chips(v), el('h3', { text: v.pregunta }));
+      if (v.resultados) {
+        card.appendChild(el('p', { cls: 'muted', text: v.abierta ? 'Resultados parciales (voto público, solo los ve el Comité):' : 'Resultado final:' }));
+        card.appendChild(resultados(v));
+      } else {
+        card.appendChild(el('p', { cls: 'sealed', text: '🔒 Urna cerrada. Los resultados se cuentan al cerrar la votación. Ni el Comité puede ver cómo va, porque junto a la lista de quiénes votaron se podría deducir el voto de cada uno.' }));
+      }
+      card.appendChild(participacion(v));
+      card.appendChild(listaPersonas('Votaron', v.votantes || [], v.tipo === 'secreta' ? 'Solo dice quién votó, no qué votó.' : ''));
+      if (v.abierta) card.appendChild(listaPersonas('Faltan por votar', v.faltan || [], ''));
+      if (v.abierta) {
+        if (state.cerrando === v.id) {
+          card.appendChild(el('div', { cls: 'confirm' },
+            el('p', { text: 'Al cerrarla nadie más podrá votar y todos verán el resultado. ¿Cerrar?' }),
+            el('div', { cls: 'row' },
+              el('button', { type: 'button', cls: 'primary', text: 'Cerrar votación', on: { click: function () {
+                state.cargando = true; render();
+                api('cerrarVotacion', state.admin, v.id).then(function (l) { state.adminLista = l; state.cerrando = null; state.cargando = false; state.aviso = 'Votación cerrada.'; render(); }).catch(fallo);
+              } } }),
+              el('button', { type: 'button', text: 'Volver', on: { click: function () { state.cerrando = null; render(); } } })
+            )));
+        } else {
+          card.appendChild(el('button', { type: 'button', text: 'Cerrar votación…', on: { click: function () { state.cerrando = v.id; state.aviso = ''; render(); } } }));
+        }
+      }
+      app.appendChild(card);
+    });
+    app.appendChild(el('footer', null, el('button', { cls: 'link', type: 'button', text: 'Salir de administración', on: { click: function () { guardar(KEY_ADMIN, ''); state.admin = ''; state.adminLista = null; render(); } } })));
+  }
+
+  function listaPersonas(titulo, nombres, nota) {
+    return el('details', { cls: 'people' },
+      el('summary', null, titulo + ' (' + nombres.length + ')'),
+      nota ? el('p', { cls: 'hint', text: nota }) : null,
+      nombres.length ? el('ul', null, nombres.map(function (n) { return el('li', { text: n }); })) : el('p', { cls: 'hint', text: 'Nadie todavía.' })
+    );
+  }
+
+  function formCrear() {
+    var preg = el('input', { type: 'text', id: 'pregunta', maxlength: '200', placeholder: 'Ej.: ¿Aprobamos la cuota de $10.000?' });
+    var ops = el('textarea', { id: 'opciones', rows: '4', placeholder: 'A favor\nEn contra\nMe abstengo' });
+    var seg = el('div', { cls: 'seg', role: 'radiogroup', 'aria-label': 'Tipo de voto' },
+      el('label', null, el('input', { type: 'radio', name: 'tipo', id: 'tipo-secreta', value: 'secreta', checked: 'checked' }), 'Secreta'),
+      el('label', null, el('input', { type: 'radio', name: 'tipo', id: 'tipo-publica', value: 'publica' }), 'Pública'));
+    return el('form', { cls: 'card', on: { submit: function (e) {
+      e.preventDefault();
+      var opciones = ops.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      var tipo = seg.querySelector('input:checked').value;
+      state.cargando = true; state.error = ''; state.aviso = ''; render();
+      api('crearVotacion', state.admin, preg.value, opciones, tipo).then(function (l) {
+        state.adminLista = l; state.cargando = false; state.aviso = 'Votación abierta. Ya aparece en la app de los socios.'; render();
+      }).catch(fallo);
+    } } },
+      el('h3', { text: 'Nueva votación' }),
+      el('label', { cls: 'field', 'for': 'pregunta' }, 'Pregunta', preg),
+      el('label', { cls: 'field', 'for': 'opciones' }, el('span', null, 'Opciones ', el('span', { cls: 'hint', text: '(una por línea)' })), ops),
+      el('div', { cls: 'field' }, el('span', { text: 'Tipo de voto' }), seg,
+        el('span', { cls: 'hint', text: 'Secreta: solo se ven los totales. Pública: al cerrar, todos ven qué votó cada socio.' })),
+      el('button', { type: 'submit', cls: 'primary', text: 'Abrir votación' })
+    );
+  }
+
+  /* ---------- Carga ---------- */
+  function cargar() {
+    state.cargando = true; render();
+    return Promise.all([state.nombre ? null : api('entrar', cred()), api('listar', cred())]).then(function (r) {
+      if (r[0]) state.nombre = r[0].nombre;
+      state.lista = r[1]; state.cargando = false; state.vista = 'home'; render();
+    }).catch(fallo);
+  }
+  function cargarAdmin() {
+    state.cargando = true; render();
+    return api('adminListar', state.admin).then(function (l) {
+      guardar(KEY_ADMIN, state.admin); state.adminLista = l; state.cargando = false; render();
+    }).catch(function (e) { state.adminLista = null; fallo(e); });
+  }
+  function fallo(e) {
+    state.cargando = false;
+    state.error = (e && e.message) || 'Algo falló. Inténtalo de nuevo.';
+    if (/RUT no|RUT aparece repetido|código no corresponde/.test(state.error) && state.vista === 'home') { guardar(KEY_CODIGO, ''); state.vista = 'login'; state.lista = null; state.nombre = ''; }
+    if (/Clave de administración/.test(state.error)) { guardar(KEY_ADMIN, ''); state.adminLista = null; }
+    render();
+  }
+
+  /* ---------- Modo demostración (solo fuera de Google) ---------- */
+  var demoDatos = [
+    { id: 'V2', pregunta: 'Ejemplo: ¿Aprobamos el primer borrador de estatutos con las correcciones propuestas?', opciones: ['A favor', 'En contra', 'Me abstengo'], tipo: 'secreta', abierta: true, votaron: 14, total: 23, yaVoto: false, resultados: { conteo: { 'A favor': 11, 'En contra': 2, 'Me abstengo': 1 } } },
+    { id: 'V1', pregunta: 'Ejemplo: ¿Qué día prefieren para las asambleas mensuales?', opciones: ['Martes', 'Jueves'], tipo: 'publica', abierta: false, cerrada: Date.now() - 86400000, votaron: 20, total: 23, yaVoto: true, resultados: { conteo: { Martes: 8, Jueves: 12 }, nombres: { Martes: ['Socio A', 'Socio B', '…'], Jueves: ['Socio C', 'Socio D', '…'] } } }
+  ];
+  function demoAdmin() {
+    return demoDatos.map(function (v) {
+      var gente = []; for (var i = 1; i <= v.total; i++) gente.push('Socio ' + i);
+      return Object.assign({}, v, {
+        votantes: gente.slice(0, v.votaron), faltan: gente.slice(v.votaron),
+        resultados: v.tipo === 'secreta' && v.abierta ? null : v.resultados
+      });
+    });
+  }
+  function demo(fn, args) {
+    return new Promise(function (ok, mal) {
+      setTimeout(function () {
+        if (fn === 'opcionesIngreso') return ok({ pideCodigo: false });
+        if (fn === 'entrar') return ok({ nombre: 'Socio de ejemplo' });
+        if (fn === 'listar') return ok(demoDatos);
+        if (fn === 'votar') { var v = demoDatos.filter(function (x) { return x.id === args[1]; })[0]; v.yaVoto = true; v.votaron++; return ok(demoDatos); }
+        if (fn === 'adminListar') return ok(demoAdmin());
+        if (fn === 'crearVotacion') { demoDatos.unshift({ id: 'V' + Date.now(), pregunta: args[1] || 'Sin pregunta', opciones: args[2], tipo: args[3], abierta: true, votaron: 0, total: 23, yaVoto: false, resultados: { conteo: {} } }); return ok(demoAdmin()); }
+        if (fn === 'cerrarVotacion') { demoDatos.forEach(function (x) { if (x.id === args[1]) { x.abierta = false; x.cerrada = Date.now(); } }); return ok(demoAdmin()); }
+        mal(new Error('No disponible en la demostración.'));
+      }, 300);
+    });
+  }
+
+  /* ---------- Inicio ---------- */
+  if (state.rut) { state.vista = 'home'; cargar(); } else render();
+})();
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
