@@ -104,6 +104,11 @@ details.people .hint { margin-top: 4px; }
   var API_URL = "https://script.google.com/macros/s/AKfycbxk-wsLGaOtLIvItT-MQuh5kMZkYc4hb-Cc2uJzCUZWw-JZPpq1RoeyDZ0_0kFNvEDhiA/exec";
   var EN_GOOGLE = typeof google !== 'undefined' && !!google.script;
   var DEMO = !EN_GOOGLE && !API_URL;
+  /* Avisos al celular (Firebase): los pone construir_pwa.py. Vacíos = sin avisos. No son secretos. */
+  var FIREBASE = {"apiKey": "AIzaSyDF8MjgCqhgDZTm4oHYTjLRB34HXx23B8c", "authDomain": "votaciones-sindicato.firebaseapp.com", "projectId": "votaciones-sindicato", "storageBucket": "votaciones-sindicato.firebasestorage.app", "messagingSenderId": "412846842199", "appId": "1:412846842199:web:9278bd4569bab81750de12"};
+  var VAPID = "BLz1-gDu6g8Om9FDL3ITEYhMaEXkS0PKzASbq3DgvHe8fE3BxK435S5AgnYvXdbmzPQ2wh67JJxn8qm3Cl2nGFs";
+  var KEY_TOKEN = 'sind_vot_token', KEY_TOKEN_FECHA = 'sind_vot_token_fecha';
+  var activandoAvisos = false;
   var instalador = null;
   var instalada = false;
   try { instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
@@ -255,9 +260,14 @@ details.people .hint { margin-top: 4px; }
       app.appendChild(el('h2', { text: 'Resultados' }));
       app.appendChild(el('div', { cls: 'list' }, cerradas.map(tarjetaResultado)));
     }
+    var av = bloqueAvisos();
+    if (av) app.appendChild(av);
     if (instalador) app.appendChild(bloqueInstalar());
     app.appendChild(el('footer', null,
-      el('button', { cls: 'link', type: 'button', text: 'Salir', on: { click: function () { guardar(KEY_RUT, ''); guardar(KEY_CODIGO, ''); state.rut = ''; state.codigo = ''; state.nombre = ''; state.lista = null; state.vista = 'login'; state.error = ''; state.aviso = ''; render(); } } }),
+      el('button', { cls: 'link', type: 'button', text: 'Salir', on: { click: function () {
+        var t = leer(KEY_TOKEN);
+        if (t) { api('quitarAviso', t).catch(function () {}); guardar(KEY_TOKEN, ''); guardar(KEY_TOKEN_FECHA, ''); }
+        guardar(KEY_RUT, ''); guardar(KEY_CODIGO, ''); state.rut = ''; state.codigo = ''; state.nombre = ''; state.lista = null; state.vista = 'login'; state.error = ''; state.aviso = ''; render(); } } }),
       el('button', { cls: 'link', type: 'button', text: 'Administrar', on: { click: function () { state.vista = 'admin'; state.error = ''; state.aviso = ''; render(); if (state.admin) cargarAdmin(); } } })
     ));
   }
@@ -406,8 +416,13 @@ details.people .hint { margin-top: 4px; }
       var opciones = ops.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
       var tipo = seg.querySelector('input:checked').value;
       state.cargando = true; state.error = ''; state.aviso = ''; render();
-      api('crearVotacion', state.admin, preg.value, opciones, tipo).then(function (l) {
-        state.adminLista = l; state.cargando = false; state.aviso = 'Votación abierta. Ya aparece en la app de los socios.'; render();
+      api('crearVotacion', state.admin, preg.value, opciones, tipo).then(function (r) {
+        var lista = Array.isArray(r) ? r : r.lista, av = (r && r.avisos) || {};
+        state.adminLista = lista; state.cargando = false;
+        state.aviso = 'Votación abierta. Ya aparece en la app de los socios.' +
+          (av.enviados ? ' Se envió un aviso a ' + av.enviados + (av.enviados === 1 ? ' celular.' : ' celulares.') : '');
+        if (av.error || av.fallidos) state.error = 'La votación se abrió, pero algunos avisos no se pudieron enviar' + (av.error ? ': ' + av.error : '.') + ' Avisa también por WhatsApp.';
+        render();
       }).catch(fallo);
     } } },
       el('h3', { text: 'Nueva votación' }),
@@ -419,12 +434,93 @@ details.people .hint { margin-top: 4px; }
     );
   }
 
+  /* ---------- Avisos al celular ---------- */
+  /* no: no hay avisos aquí · ios-instalar: iPhone sin instalar · pedir · activos · bloqueados */
+  function estadoAvisos() {
+    if (!FIREBASE || !VAPID || DEMO || EN_GOOGLE) return 'no';
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return ios && !instalada ? 'ios-instalar' : 'no';
+    if (Notification.permission === 'granted') return 'activos';
+    if (Notification.permission === 'denied') return 'bloqueados';
+    return 'pedir';
+  }
+
+  function bloqueAvisos() {
+    var e = estadoAvisos();
+    if (e === 'pedir') {
+      return el('div', { cls: 'card install' },
+        el('p', null, el('b', { text: '🔔 Avisos de votaciones nuevas' }), el('br'), el('span', { cls: 'muted', text: 'Te llega una notificación cuando el Comité abra una votación.' })),
+        el('button', { type: 'button', cls: 'primary', text: activandoAvisos ? 'Activando…' : 'Activar avisos', disabled: activandoAvisos ? 'disabled' : null, on: { click: activarAvisos } }));
+    }
+    if (e === 'ios-instalar') return el('p', { cls: 'muted', text: '🔔 Para recibir avisos de votaciones nuevas en iPhone, instala la app (en Safari: Compartir → «Agregar a inicio») y ábrela desde ese ícono.' });
+    if (e === 'bloqueados') return el('p', { cls: 'muted', text: '🔕 Los avisos están bloqueados en este celular. Para activarlos en Android: mantén presionado el ícono de la app → Información de la app → Notificaciones → Permitir. En iPhone: Ajustes → Notificaciones → Votaciones.' });
+    if (e === 'activos') return el('p', { cls: 'muted', text: '🔔 Avisos activados: te llegará una notificación con cada votación nueva.' });
+    return null;
+  }
+
+  var firebaseListo = null;
+  function tokenAvisos() {
+    if (!firebaseListo) {
+      firebaseListo = Promise.all([
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js')
+      ]).then(function (m) {
+        return m[1].isSupported().then(function (ok) {
+          if (!ok) throw new Error('este celular no permite notificaciones de apps web.');
+          return { fm: m[1], messaging: m[1].getMessaging(m[0].initializeApp(FIREBASE)) };
+        });
+      });
+      firebaseListo.catch(function () { firebaseListo = null; });
+    }
+    return firebaseListo.then(function (fb) {
+      return navigator.serviceWorker.ready.then(function (reg) {
+        return fb.fm.getToken(fb.messaging, { vapidKey: VAPID, serviceWorkerRegistration: reg });
+      });
+    });
+  }
+
+  /* Avisa al servidor el código de este celular (si cambió o cada 7 días, porque Firebase lo renueva). */
+  function enviarToken(token, forzar) {
+    if (!token) throw new Error('no se recibió el código de avisos.');
+    var antes = Number(leer(KEY_TOKEN_FECHA)) || 0;
+    if (!forzar && token === leer(KEY_TOKEN) && Date.now() - antes < 7 * 86400000) return Promise.resolve();
+    return api('registrarAviso', cred(), token).then(function () { guardar(KEY_TOKEN, token); guardar(KEY_TOKEN_FECHA, String(Date.now())); });
+  }
+
+  function activarAvisos() {
+    activandoAvisos = true; state.error = ''; state.aviso = ''; render();
+    // Se pide el permiso de inmediato, dentro del toque (iPhone lo exige).
+    Promise.resolve(Notification.requestPermission()).then(function (p) {
+      if (p !== 'granted') throw new Error('SIN_PERMISO');
+      return tokenAvisos();
+    }).then(function (t) { return enviarToken(t, true); }).then(function () {
+      activandoAvisos = false; state.aviso = 'Listo: te avisaremos cuando haya una votación nueva.'; render();
+    }).catch(function (e) {
+      activandoAvisos = false;
+      if (e && e.message !== 'SIN_PERMISO') state.error = 'No se pudieron activar los avisos: ' + ((e && e.message) || 'inténtalo de nuevo.');
+      render();
+    });
+  }
+
+  function sincronizarAvisos() {
+    if (estadoAvisos() !== 'activos') return;
+    tokenAvisos().then(function (t) { return enviarToken(t, false); }).catch(function () {});
+  }
+
+  /* Si llega un aviso con la app abierta, se recarga la lista. */
+  if (!DEMO && !EN_GOOGLE && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data === 'votacion-nueva' && state.vista === 'home' && !state.cargando) cargar();
+    });
+  }
+
   /* ---------- Carga ---------- */
   function cargar() {
     state.cargando = true; render();
     return Promise.all([state.nombre ? null : api('entrar', cred()), api('listar', cred())]).then(function (r) {
       if (r[0]) state.nombre = r[0].nombre;
       state.lista = r[1]; state.cargando = false; state.vista = 'home'; render();
+      sincronizarAvisos();
     }).catch(fallo);
   }
   function cargarAdmin() {
